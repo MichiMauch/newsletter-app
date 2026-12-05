@@ -22,6 +22,7 @@ const draftsRoute = await import('@/app/api/v1/agent/drafts/route')
 const draftRoute = await import('@/app/api/v1/agent/drafts/[id]/route')
 const testSendRoute = await import('@/app/api/v1/agent/drafts/[id]/test-send/route')
 const refreshRoute = await import('@/app/api/v1/agent/content-refresh/route')
+const reportRoute = await import('@/app/api/v1/agent/report/route')
 
 const db = getDb()
 const TOKEN = 'a'.repeat(40)
@@ -59,7 +60,7 @@ beforeEach(async () => {
   process.env.TEST_EMAIL = 'test@example.com'
   sendMock.mockReset()
   sendMock.mockResolvedValue({ data: { id: 'mail-1' }, error: null })
-  for (const t of ['newsletter_drafts', 'newsletter_sends', 'content_items', 'rate_limits', 'sites']) {
+  for (const t of ['newsletter_drafts', 'newsletter_sends', 'content_items', 'rate_limits', 'sites', 'newsletter_subscribers', 'newsletter_link_clicks']) {
     await db.run(sql.raw(`DELETE FROM ${t}`))
   }
   await db.run(sql`
@@ -82,6 +83,7 @@ describe('Zugriff', () => {
     ['update', (t) => draftRoute.PUT(req('PUT', VALID, t), ctx('x'))],
     ['test-send', (t) => testSendRoute.POST(req('POST', {}, t), ctx('x'))],
     ['content-refresh', (t) => refreshRoute.POST(req('POST', undefined, t))],
+    ['report', (t) => reportRoute.GET(req('GET', undefined, t))],
   ]
 
   it.each(calls)('%s verlangt den richtigen Token', async (_name, call) => {
@@ -273,5 +275,75 @@ describe('Posts auffrischen', () => {
     delete process.env.CRON_SECRET
     expect((await refreshRoute.POST(req('POST'))).status).toBe(503)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('Reporting', () => {
+  const reportReq = (query = '') => new Request(`http://localhost/api/v1/agent/report${query}`, {
+    headers: { authorization: `Bearer ${TOKEN}` },
+  })
+
+  beforeEach(async () => {
+    await db.run(sql`
+      INSERT INTO newsletter_sends (id, site_id, post_slug, post_title, subject, sent_at, status,
+        recipient_count, delivered_count, clicked_count, bounced_count, complained_count) VALUES
+        (1, 'kokomo', '', 'T', 'Herbst', '2026-10-10 08:00:00', 'sent', 100, 98, 20, 2, 0),
+        (2, 'kokomo', '', 'T', 'Winter', '2026-11-20 08:00:00', 'sent', 100, 100, 30, 0, 0),
+        (3, 'kokomo', '', 'T', 'Abgebrochen', '2026-11-25 08:00:00', 'cancelled', 100, 0, 0, 0, 0)
+    `)
+    await db.run(sql`
+      INSERT INTO newsletter_subscribers (site_id, email, status, token, confirmed_at, blocked_at, blocked_reason, blocked_send_id) VALUES
+        ('kokomo', 'aktiv@example.com', 'active', 'tok-a', '2026-11-02 10:00:00', NULL, NULL, NULL),
+        ('kokomo', 'weg@example.com', 'blocked', 'tok-geheim', '2026-01-02 10:00:00', '2026-11-21 10:00:00', 'unsubscribed', 2)
+    `)
+    await db.run(sql`
+      INSERT INTO newsletter_link_clicks (send_id, recipient_id, url, is_bot, is_unsubscribe) VALUES
+        (2, 1, 'https://www.example.com/tiny-house/post-neu/?utm_source=newsletter', 0, 0),
+        (2, 1, 'https://www.example.com/tiny-house/post-neu/', 0, 0),
+        (2, 2, 'https://www.example.com/tiny-house/post-neu/?utm_source=newsletter', 0, 0),
+        (2, 3, 'https://www.example.com/tiny-house/post-alt/', 1, 0),
+        (2, 4, 'https://newsletter.example.com/unsubscribe?token=tok-geheim', 0, 1)
+    `)
+  })
+
+  it('zeigt die Zahlen der verschickten Ausgaben, neueste zuerst', async () => {
+    const res = await reportRoute.GET(reportReq())
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.sends.map((s: { subject: string }) => s.subject)).toEqual(['Winter', 'Herbst'])
+    expect(body.sends[0]).toMatchObject({ date: '2026-11-20', delivered: 100, clickers: 30, unsubscribed: 1 })
+    expect(body.sends[0].rates).toMatchObject({ click_rate: 30, unsubscribe_rate: 1 })
+    expect(body.average).toMatchObject({ sends: 2, click_rate: 25.3 })
+  })
+
+  it('fasst Links ohne Tracking-Parameter zusammen und lässt Scanner und Abmeldungen weg', async () => {
+    const body = await (await reportRoute.GET(reportReq())).json()
+    expect(body.sends[0].topLinks).toEqual([
+      { url: 'https://www.example.com/tiny-house/post-neu/', postSlug: 'post-neu', clicks: 3, uniqueClickers: 2 },
+    ])
+    expect(body.topPosts).toEqual([{ slug: 'post-neu', clicks: 3, uniqueClickers: 2, sends: 1 }])
+  })
+
+  it('gibt keine Adressen und keine Tokens heraus', async () => {
+    const text = await (await reportRoute.GET(reportReq())).text()
+    expect(text).not.toMatch(/@example\.com|tok-/)
+  })
+
+  it('zählt Abonnenten und Bewegungen pro Monat', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T12:00:00Z'))
+    const body = await (await reportRoute.GET(reportReq())).json()
+    vi.useRealTimers()
+    expect(body.subscribers.active).toBe(1)
+    expect(body.subscribers.perMonth).toHaveLength(12)
+    const nov = body.subscribers.perMonth.find((m: { month: string }) => m.month === '2026-11')
+    expect(nov).toMatchObject({ new: 1, unsubscribed: 1 })
+  })
+
+  it('begrenzt die Anzahl Ausgaben', async () => {
+    const body = await (await reportRoute.GET(reportReq('?ausgaben=1'))).json()
+    expect(body.sends).toHaveLength(1)
+    expect(body.sendsTotal).toBe(2)
+    expect((await reportRoute.GET(reportReq('?ausgaben=0'))).status).toBe(400)
   })
 })
