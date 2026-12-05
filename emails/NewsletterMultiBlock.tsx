@@ -103,16 +103,27 @@ function HeroBlockView({ post, site, accentColor }: { post: PostRef; site: SiteC
   )
 }
 
-/** Persönlicher Kopf auf Weiss: eine Absenderzeile. */
-function PersonalHeaderView({ text }: { text: string }) {
+/** Persönlicher Kopf auf Weiss: kleine Bildmarke und Absenderzeile. */
+function PersonalHeaderView({ text, logo }: { text: string; logo: string | null }) {
   return (
     <Section style={{ padding: '24px 32px 20px' }}>
-      <Text
-        className="e-text-heading"
-        style={{ color: '#111827', fontSize: 15, fontWeight: 600, lineHeight: 1.4, margin: 0 }}
-      >
-        {text}
-      </Text>
+      <table cellPadding={0} cellSpacing={0} border={0} role="presentation">
+        <tbody>
+          <tr>
+            {logo ? (
+              <td style={{ verticalAlign: 'middle', paddingRight: 10, width: 22 }}>
+                <Img src={logo} alt="" height={28} style={{ display: 'block', height: 28, width: 'auto' }} />
+              </td>
+            ) : null}
+            <td
+              className="e-text-heading"
+              style={{ verticalAlign: 'middle', color: '#111827', fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}
+            >
+              {text}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </Section>
   )
 }
@@ -314,6 +325,7 @@ export function NewsletterMultiBlock({
 
   const firstIsHero = renderable.length > 0 && renderable[0].type === 'hero'
   const personalHeader = site.header_text?.trim() || null
+  const headerLogo = site.logo_url?.trim().startsWith('https://') ? site.logo_url.trim() : null
 
   return (
     <Html lang={site.locale.split('-')[0]}>
@@ -336,7 +348,7 @@ export function NewsletterMultiBlock({
         >
           {/* Header */}
           {personalHeader ? (
-            <PersonalHeaderView text={personalHeader} />
+            <PersonalHeaderView text={personalHeader} logo={headerLogo} />
           ) : (
           <Section
             style={{

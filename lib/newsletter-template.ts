@@ -189,12 +189,23 @@ function renderSocialLinks(site: SiteConfig): string {
   return `<p style="margin: 0 0 16px; font-size: 13px;">${linkHtml}</p>`
 }
 
-/** Persönlicher Kopf: eine Absenderzeile auf Weiss. Ohne sie der alte Farbbalken. */
+/** Persönlicher Kopf: kleine Bildmarke und Absenderzeile auf Weiss. Ohne Zeile der alte Farbbalken. */
 export function renderPersonalHeader(site: SiteConfig): string | null {
   const text = site.header_text?.trim()
   if (!text) return null
+  const logo = site.logo_url?.trim()
+  const logoCell = logo && /^https:\/\//.test(logo)
+    ? `<td style="vertical-align: middle; padding-right: 10px; width: 22px;"><img src="${escapeHtml(logo)}" alt="" height="28" style="display: block; height: 28px; width: auto;" /></td>`
+    : ''
   return `
-        <td style="padding: 24px 32px 20px; background: #ffffff; color: #111827; font-size: 15px; font-weight: 600; line-height: 1.4;">${escapeHtml(text)}</td>`
+        <td style="padding: 24px 32px 20px; background: #ffffff;">
+          <table cellpadding="0" cellspacing="0" border="0" role="presentation">
+            <tr>
+              ${logoCell}
+              <td style="vertical-align: middle; color: #111827; font-size: 15px; font-weight: 600; line-height: 1.4;">${escapeHtml(text)}</td>
+            </tr>
+          </table>
+        </td>`
 }
 
 /** Gruss am Ende der Ausgabe: Text, rundes Foto, Namen. Ohne Namen nichts. */

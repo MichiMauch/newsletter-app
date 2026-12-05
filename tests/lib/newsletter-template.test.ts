@@ -199,6 +199,13 @@ describe('Persönlicher Kopf', () => {
     expect(html.indexOf('signoff/kokomo.jpg')).toBeGreaterThan(html.indexOf('Einstieg'))
   })
 
+  it('setzt die Bildmarke vor die Absenderzeile', () => {
+    const html = buildMultiBlockNewsletterHtml({ ...PERSONAL, logo_url: 'https://example.com/brand/logo.png' }, blocks, posts, '#')
+    const logo = html.indexOf('brand/logo.png')
+    expect(logo).toBeGreaterThan(-1)
+    expect(logo).toBeLessThan(html.indexOf('Sibylle und Michi aus dem Tiny House KOKOMO'))
+  })
+
   it('behält den Farbbalken ohne Kopfzeile', () => {
     expect(buildMultiBlockNewsletterHtml(SITE, blocks, posts, '#')).toContain('linear-gradient')
   })

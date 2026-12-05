@@ -20,7 +20,8 @@ async function main() {
     id: 'kokomo',
     name: 'KOKOMO House',
     siteUrl: 'https://www.kokomo.house',
-    logoUrl: 'https://www.kokomo.house/static/images/kokomo-bildmarke.svg',
+    // PNG statt SVG: Gmail und Outlook zeigen SVG in Mails nicht an.
+    logoUrl: 'https://newsletter.kokomo.house/brand/kokomo-bildmarke.png',
     primaryColor: '#017734',
     accentColor: '#05DE66',
     gradientEnd: '#01ABE7',
