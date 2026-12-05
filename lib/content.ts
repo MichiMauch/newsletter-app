@@ -1,4 +1,4 @@
-import { eq, and, inArray, sql } from 'drizzle-orm'
+import { eq, and, inArray, notInArray, sql } from 'drizzle-orm'
 import { getDb } from './db'
 import { contentItems } from './schema'
 import type { PostRef } from './newsletter-blocks'
@@ -86,6 +86,26 @@ export async function upsertContentItems(
     count++
   }
   return count
+}
+
+/**
+ * Nach einem vollständigen Sync: Was die Website nicht mehr liefert, ist dort
+ * gelöscht oder umbenannt. Die Zeile bleibt (alte Ausgaben verweisen darauf),
+ * wird aber nicht mehr angeboten. Gibt die Anzahl zurückgezogener Posts zurück.
+ */
+export async function unpublishMissingContentItems(siteId: string, keepSlugs: string[]): Promise<number> {
+  // Eine leere Liste ist eher ein kaputter Build als eine leere Website.
+  if (keepSlugs.length === 0) return 0
+  const rows = await getDb()
+    .update(contentItems)
+    .set({ published: 0, syncedAt: sql`datetime('now')` })
+    .where(and(
+      eq(contentItems.siteId, siteId),
+      eq(contentItems.published, 1),
+      notInArray(contentItems.slug, keepSlugs),
+    ))
+    .returning({ slug: contentItems.slug })
+  return rows.length
 }
 
 export async function findPostBySlugCandidates(

@@ -1,4 +1,4 @@
-import { upsertContentItems } from '@/lib/content'
+import { unpublishMissingContentItems, upsertContentItems } from '@/lib/content'
 import { safeEqualStrings } from '@/lib/timing-safe'
 import { validateContentItem } from '@/lib/validators'
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { siteId, items } = await request.json()
+    const { siteId, items, complete } = await request.json()
 
     if (typeof siteId !== 'string' || !ALLOWED_SITE_IDS.has(siteId)) {
       return new Response(JSON.stringify({ error: 'Ungültige Site-ID.' }), { status: 400, headers })
@@ -45,7 +45,11 @@ export async function POST(request: Request) {
     }
 
     const count = await upsertContentItems(siteId, validated)
-    return new Response(JSON.stringify({ ok: true, synced: count }), { status: 200, headers })
+    // Nur wenn die Website ausdrücklich alle Posts schickt, fehlt ein Post wirklich.
+    const unpublished = complete === true
+      ? await unpublishMissingContentItems(siteId, validated.map((v) => v.slug))
+      : 0
+    return new Response(JSON.stringify({ ok: true, synced: count, unpublished }), { status: 200, headers })
   } catch (err) {
     console.error('[content-sync POST]', err)
     return new Response(JSON.stringify({ error: 'Content sync failed.' }), { status: 500, headers })
