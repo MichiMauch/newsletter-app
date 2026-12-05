@@ -16,6 +16,8 @@ export const sites = sqliteTable('sites', {
   fromName: text('from_name').notNull(),
   footerText: text('footer_text'),
   // Gruss am Ende jeder Ausgabe, z.B. «Herzliche Grüsse», rundes Foto, «Sibylle & Michi».
+  // Absenderzeile auf Weiss statt Farbbalken.
+  headerText: text('header_text'),
   signoffGreeting: text('signoff_greeting'),
   signoffNames: text('signoff_names'),
   signoffImageUrl: text('signoff_image_url'),

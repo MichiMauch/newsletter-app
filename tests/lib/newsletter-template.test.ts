@@ -176,3 +176,36 @@ describe('Gruss am Ende', () => {
     expect(html).toContain('Sibylle &amp; Michi')
   })
 })
+
+describe('Persönlicher Kopf', () => {
+  const PERSONAL: SiteConfig = {
+    ...SITE,
+    header_text: 'Sibylle und Michi aus dem Tiny House KOKOMO',
+    signoff_image_url: 'https://newsletter.example.com/signoff/kokomo.jpg',
+  }
+  const blocks: NewsletterBlock[] = [
+    { id: '1', type: 'text', content: '<p>Einstieg</p>' },
+    { id: '2', type: 'hero', slug: 'hello' },
+    { id: '3', type: 'link-list', slugs: ['other'] },
+  ]
+  const posts = { hello: POST, other: { ...POST, slug: 'other', title: 'Other' } }
+  const separators = (html: string) => html.split('border-top: 1px solid #e5e7eb; margin: 0 0 32px 0;').length - 1
+
+  it('ersetzt den Farbbalken durch die Absenderzeile, ohne Foto oben', () => {
+    const html = buildMultiBlockNewsletterHtml({ ...PERSONAL, signoff_names: 'Sibylle & Michi' }, blocks, posts, '#')
+    expect(html).toContain('Sibylle und Michi aus dem Tiny House KOKOMO')
+    expect(html).not.toContain('linear-gradient')
+    // Das Foto steht nur beim Gruss am Ende.
+    expect(html.indexOf('signoff/kokomo.jpg')).toBeGreaterThan(html.indexOf('Einstieg'))
+  })
+
+  it('behält den Farbbalken ohne Kopfzeile', () => {
+    expect(buildMultiBlockNewsletterHtml(SITE, blocks, posts, '#')).toContain('linear-gradient')
+  })
+
+  it('setzt Text in 16 px und zieht Linien nur zwischen Posts', () => {
+    const html = buildMultiBlockNewsletterHtml(PERSONAL, blocks, posts, '#')
+    expect(html).toContain('font-size: 16px')
+    expect(separators(html)).toBe(1)
+  })
+})

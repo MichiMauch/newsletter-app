@@ -18,6 +18,8 @@ export interface SiteConfig {
   from_email: string
   from_name: string
   footer_text: string | null
+  /** Mit Text: Absenderzeile auf Weiss statt Farbbalken. */
+  header_text?: string | null
   /** Gruss am Ende jeder Ausgabe; ohne Namen erscheint keiner. */
   signoff_greeting?: string | null
   signoff_names?: string | null
@@ -44,6 +46,7 @@ function rowToSiteConfig(row: typeof sites.$inferSelect): SiteConfig {
     from_email: row.fromEmail,
     from_name: row.fromName,
     footer_text: row.footerText,
+    header_text: row.headerText,
     signoff_greeting: row.signoffGreeting,
     signoff_names: row.signoffNames,
     signoff_image_url: row.signoffImageUrl,

@@ -42,15 +42,15 @@ function styleTiptapHtml(content: string): string {
   const isHtml = /<[a-z][\s\S]*>/i.test(content)
   if (!isHtml) {
     const escaped = escapeHtml(content).replace(/\n/g, '<br />')
-    return `<p style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0;">${escaped}</p>`
+    return `<p style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0;">${escaped}</p>`
   }
   return sanitizeHtml(content)
-    .replace(/<p>/g, '<p style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px;">')
+    .replace(/<p>/g, '<p style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 14px;">')
     .replace(/<h2>/g, '<h2 style="color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px;">')
     .replace(/<h3>/g, '<h3 style="color: #111827; font-size: 16px; font-weight: 600; margin: 0 0 10px;">')
     .replace(/<a /g, '<a style="color: #059669; text-decoration: underline;" ')
-    .replace(/<ul>/g, '<ul style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px; padding-left: 20px;">')
-    .replace(/<ol>/g, '<ol style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px; padding-left: 20px;">')
+    .replace(/<ul>/g, '<ul style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 12px; padding-left: 20px;">')
+    .replace(/<ol>/g, '<ol style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 12px; padding-left: 20px;">')
     .replace(/<li>/g, '<li style="margin: 0 0 4px;">')
     .replace(/<blockquote>/g, '<blockquote style="border-left: 3px solid #d1d5db; padding-left: 16px; margin: 0 0 12px; color: #6b7280; font-style: italic;">')
     .replace(/<hr\s*\/?>/g, '<hr style="border: none; border-top: 1px solid #e5e7eb; margin: 16px 0;">')
@@ -100,6 +100,20 @@ function HeroBlockView({ post, site, accentColor }: { post: PostRef; site: SiteC
         </Section>
       </Section>
     </>
+  )
+}
+
+/** Persönlicher Kopf auf Weiss: eine Absenderzeile. */
+function PersonalHeaderView({ text }: { text: string }) {
+  return (
+    <Section style={{ padding: '24px 32px 20px' }}>
+      <Text
+        className="e-text-heading"
+        style={{ color: '#111827', fontSize: 15, fontWeight: 600, lineHeight: 1.4, margin: 0 }}
+      >
+        {text}
+      </Text>
+    </Section>
   )
 }
 
@@ -211,7 +225,7 @@ function LinkListBlockView({
 
 function TextBlockView({ content }: { content: string }) {
   return (
-    <Section style={{ padding: '0 32px 32px' }}>
+    <Section style={{ padding: '0 32px 16px' }}>
       <div dangerouslySetInnerHTML={{ __html: styleTiptapHtml(content) }} />
     </Section>
   )
@@ -299,6 +313,7 @@ export function NewsletterMultiBlock({
     .filter((b): b is NonNullable<typeof b> => b !== null)
 
   const firstIsHero = renderable.length > 0 && renderable[0].type === 'hero'
+  const personalHeader = site.header_text?.trim() || null
 
   return (
     <Html lang={site.locale.split('-')[0]}>
@@ -320,6 +335,9 @@ export function NewsletterMultiBlock({
           }}
         >
           {/* Header */}
+          {personalHeader ? (
+            <PersonalHeaderView text={personalHeader} />
+          ) : (
           <Section
             style={{
               background: `linear-gradient(135deg, ${primaryColor}, ${gradientEnd})`,
@@ -349,13 +367,17 @@ export function NewsletterMultiBlock({
               {site.name}
             </Text>
           </Section>
+          )}
 
           {/* Content */}
-          <Section style={{ padding: firstIsHero ? 0 : '24px 0 0' }}>
+          <Section style={{ padding: firstIsHero || personalHeader ? 0 : '24px 0 0' }}>
             {renderable.map((b, idx) => {
               const prev = renderable[idx - 1]
+              // Text liest sich wie ein Brief: keine Linie davor oder danach, nur zwischen Posts.
               const showAutoDivider =
-                idx > 0 && b.type !== 'recap_header' && prev?.type !== 'recap_header'
+                idx > 0 &&
+                b.type !== 'recap_header' && prev?.type !== 'recap_header' &&
+                b.type !== 'text' && prev?.type !== 'text'
               return (
               <Section key={b.id}>
                 {showAutoDivider ? (

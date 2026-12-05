@@ -28,6 +28,7 @@ async function main() {
     fromEmail: 'noreply@kokomo.house',
     fromName: 'KOKOMO House',
     footerText: null,
+    headerText: 'Sibylle und Michi aus dem Tiny House KOKOMO',
     signoffGreeting: 'Herzliche Grüsse',
     signoffNames: 'Sibylle & Michi',
     signoffImageUrl: 'https://newsletter.kokomo.house/signoff/kokomo.jpg',

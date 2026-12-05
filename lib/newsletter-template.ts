@@ -150,25 +150,25 @@ function renderTextBlock(content: string): string {
   if (isHtml) {
     // Sanitize first, then apply inline email-safe styles
     htmlContent = sanitizeHtml(content)
-      .replace(/<p>/g, '<p style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px;">')
+      .replace(/<p>/g, '<p style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 14px;">')
       .replace(/<h2>/g, '<h2 style="color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px;">')
       .replace(/<h3>/g, '<h3 style="color: #111827; font-size: 16px; font-weight: 600; margin: 0 0 10px;">')
       .replace(/<a /g, '<a style="color: #059669; text-decoration: underline;" ')
-      .replace(/<ul>/g, '<ul style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px; padding-left: 20px;">')
-      .replace(/<ol>/g, '<ol style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0 0 12px; padding-left: 20px;">')
+      .replace(/<ul>/g, '<ul style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 12px; padding-left: 20px;">')
+      .replace(/<ol>/g, '<ol style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0 0 12px; padding-left: 20px;">')
       .replace(/<li>/g, '<li style="margin: 0 0 4px;">')
       .replace(/<blockquote>/g, '<blockquote style="border-left: 3px solid #d1d5db; padding-left: 16px; margin: 0 0 12px; color: #6b7280; font-style: italic;">')
       .replace(/<hr\s*\/?>/g, '<hr style="border: none; border-top: 1px solid #e5e7eb; margin: 16px 0;">')
   } else {
     // Legacy plain text
     htmlContent = escapeHtml(content).replace(/\n/g, '<br />')
-    htmlContent = `<p style="color: #374151; line-height: 1.6; font-size: 14px; margin: 0;">${htmlContent}</p>`
+    htmlContent = `<p style="color: #1f2937; line-height: 1.65; font-size: 16px; margin: 0;">${htmlContent}</p>`
   }
 
   return `
     <table width="100%" cellpadding="0" cellspacing="0" border="0">
       <tr>
-        <td style="padding: 0 32px 32px 32px;">
+        <td style="padding: 0 32px 16px 32px;">
           ${htmlContent}
         </td>
       </tr>
@@ -187,6 +187,14 @@ function renderSocialLinks(site: SiteConfig): string {
     .join('<span style="color: #d1d5db; padding: 0 6px;">&middot;</span>')
 
   return `<p style="margin: 0 0 16px; font-size: 13px;">${linkHtml}</p>`
+}
+
+/** Persönlicher Kopf: eine Absenderzeile auf Weiss. Ohne sie der alte Farbbalken. */
+export function renderPersonalHeader(site: SiteConfig): string | null {
+  const text = site.header_text?.trim()
+  if (!text) return null
+  return `
+        <td style="padding: 24px 32px 20px; background: #ffffff; color: #111827; font-size: 15px; font-weight: 600; line-height: 1.4;">${escapeHtml(text)}</td>`
 }
 
 /** Gruss am Ende der Ausgabe: Text, rundes Foto, Namen. Ohne Namen nichts. */
@@ -230,7 +238,7 @@ export function buildMultiBlockNewsletterHtml(
   unsubscribeUrl: string,
   preheader: string | null = null,
 ): string {
-  const renderedBlocks = blocks
+  const rendered = blocks
     .map((block) => {
       switch (block.type) {
         case 'hero': {
@@ -250,12 +258,17 @@ export function buildMultiBlockNewsletterHtml(
           return block.content ? renderTextBlock(block.content) : ''
       }
     })
-    .filter(Boolean)
+    .map((html, i) => ({ html, type: blocks[i].type }))
+    .filter((b) => Boolean(b.html))
 
   const s = safeSiteStyles(site)
-  const blocksHtml = renderedBlocks.join(renderSeparator())
-  const firstBlockIsHero = blocks.length > 0 && blocks[0].type === 'hero'
-  const contentPadding = firstBlockIsHero ? 'padding: 0;' : 'padding: 24px 0 0;'
+  // Text liest sich wie ein Brief: keine Linie davor oder danach, nur zwischen Posts.
+  const blocksHtml = rendered
+    .map((b, i) => (i > 0 && b.type !== 'text' && rendered[i - 1].type !== 'text' ? renderSeparator() : '') + b.html)
+    .join('')
+  const personalHeader = renderPersonalHeader(site)
+  const firstBlockIsHero = rendered.length > 0 && rendered[0].type === 'hero'
+  const contentPadding = firstBlockIsHero || personalHeader ? 'padding: 0;' : 'padding: 24px 0 0;'
   const hostname = new URL(site.site_url).hostname
   const preheaderHtml = preheader && preheader.trim()
     ? `<div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0;mso-hide:all;">${escapeHtml(preheader.trim())}</div>`
@@ -264,10 +277,10 @@ export function buildMultiBlockNewsletterHtml(
   return `
     ${preheaderHtml}
     <table width="600" cellpadding="0" cellspacing="0" border="0" align="center" style="table-layout: fixed; font-family: '${s.fontFamily}', system-ui, -apple-system, sans-serif; max-width: 600px; width: 100%; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e5e7eb;">
-      <tr>
+      <tr>${personalHeader ?? `
         <td style="background: linear-gradient(135deg, ${s.primaryColor}, ${s.gradientEnd}); padding: 14px 32px; text-align: center;">
           ${site.logo_url ? `<img src="${escapeHtml(site.logo_url)}" alt="${escapeHtml(site.name)}" width="32" height="32" style="display: inline; width: 32px; height: 32px; vertical-align: middle; margin-right: 10px;" />` : ''}<span style="color: white; font-size: 18px; font-weight: 600; vertical-align: middle;">${escapeHtml(site.name)}</span>
-        </td>
+        </td>`}
       </tr>
       <tr>
         <td style="${contentPadding}">
