@@ -189,6 +189,28 @@ function renderSocialLinks(site: SiteConfig): string {
   return `<p style="margin: 0 0 16px; font-size: 13px;">${linkHtml}</p>`
 }
 
+/** Gruss am Ende der Ausgabe: Text, rundes Foto, Namen. Ohne Namen nichts. */
+export function renderSignoff(site: SiteConfig): string {
+  const names = site.signoff_names?.trim()
+  if (!names) return ''
+  const greeting = site.signoff_greeting?.trim()
+  const image = site.signoff_image_url?.trim()
+  const imageHtml = image && /^https:\/\//.test(image)
+    ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(names)}" width="72" height="72" style="display: block; width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 10px; object-fit: cover;" />`
+    : ''
+  return `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="padding: 8px 32px 32px; text-align: center;">
+          ${greeting ? `<p style="color: #374151; font-size: 14px; line-height: 1.6; margin: 0 0 12px;">${escapeHtml(greeting)}</p>` : ''}
+          ${imageHtml}
+          <p style="color: #111827; font-size: 14px; font-weight: 600; line-height: 1.6; margin: 0;">${escapeHtml(names)}</p>
+        </td>
+      </tr>
+    </table>
+  `
+}
+
 function renderSeparator(): string {
   return `
     <table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -250,6 +272,7 @@ export function buildMultiBlockNewsletterHtml(
       <tr>
         <td style="${contentPadding}">
           ${blocksHtml}
+          ${renderSignoff(site)}
         </td>
       </tr>
       <tr>

@@ -15,6 +15,10 @@ export const sites = sqliteTable('sites', {
   fromEmail: text('from_email').notNull(),
   fromName: text('from_name').notNull(),
   footerText: text('footer_text'),
+  // Gruss am Ende jeder Ausgabe, z.B. «Herzliche Grüsse», rundes Foto, «Sibylle & Michi».
+  signoffGreeting: text('signoff_greeting'),
+  signoffNames: text('signoff_names'),
+  signoffImageUrl: text('signoff_image_url'),
   socialLinksJson: text('social_links_json').notNull().default('{}'),
   allowedOrigin: text('allowed_origin').notNull(),
   turnstileSiteKey: text('turnstile_site_key'),

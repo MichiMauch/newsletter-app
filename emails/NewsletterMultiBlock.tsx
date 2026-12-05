@@ -103,6 +103,38 @@ function HeroBlockView({ post, site, accentColor }: { post: PostRef; site: SiteC
   )
 }
 
+/** Gruss am Ende der Ausgabe: Text, rundes Foto, Namen. Ohne Namen nichts. */
+function SignoffView({ site }: { site: SiteConfig }) {
+  const names = site.signoff_names?.trim()
+  if (!names) return null
+  const greeting = site.signoff_greeting?.trim()
+  const image = site.signoff_image_url?.trim()
+  return (
+    <Section style={{ padding: '8px 32px 32px', textAlign: 'center' }}>
+      {greeting ? (
+        <Text className="e-text-body" style={{ color: '#374151', fontSize: 14, lineHeight: 1.6, margin: '0 0 12px' }}>
+          {greeting}
+        </Text>
+      ) : null}
+      {image && image.startsWith('https://') ? (
+        <Img
+          src={image}
+          alt={names}
+          width={72}
+          height={72}
+          style={{ display: 'block', width: 72, height: 72, borderRadius: '50%', margin: '0 auto 10px', objectFit: 'cover' }}
+        />
+      ) : null}
+      <Text
+        className="e-text-heading"
+        style={{ color: '#111827', fontSize: 14, fontWeight: 600, lineHeight: 1.6, margin: 0 }}
+      >
+        {names}
+      </Text>
+    </Section>
+  )
+}
+
 function LinkListBlockView({
   posts,
   site,
@@ -348,6 +380,7 @@ export function NewsletterMultiBlock({
               </Section>
               )
             })}
+            <SignoffView site={site} />
           </Section>
 
           {/* Footer */}

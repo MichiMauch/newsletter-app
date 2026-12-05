@@ -18,6 +18,10 @@ export interface SiteConfig {
   from_email: string
   from_name: string
   footer_text: string | null
+  /** Gruss am Ende jeder Ausgabe; ohne Namen erscheint keiner. */
+  signoff_greeting?: string | null
+  signoff_names?: string | null
+  signoff_image_url?: string | null
   social_links: Record<string, string>
   allowed_origin: string
   turnstile_site_key: string | null
@@ -40,6 +44,9 @@ function rowToSiteConfig(row: typeof sites.$inferSelect): SiteConfig {
     from_email: row.fromEmail,
     from_name: row.fromName,
     footer_text: row.footerText,
+    signoff_greeting: row.signoffGreeting,
+    signoff_names: row.signoffNames,
+    signoff_image_url: row.signoffImageUrl,
     social_links: JSON.parse(row.socialLinksJson || '{}'),
     allowed_origin: row.allowedOrigin,
     turnstile_site_key: row.turnstileSiteKey,

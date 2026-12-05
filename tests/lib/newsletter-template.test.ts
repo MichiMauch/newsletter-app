@@ -144,3 +144,35 @@ describe('buildMultiBlockNewsletterHtml', () => {
     expect(html).toContain('World')
   })
 })
+
+describe('Gruss am Ende', () => {
+  const SIGNED: SiteConfig = {
+    ...SITE,
+    signoff_greeting: 'Herzliche Grüsse',
+    signoff_names: 'Sibylle & Michi',
+    signoff_image_url: 'https://newsletter.example.com/signoff/kokomo.jpg',
+  }
+  const blocks: NewsletterBlock[] = [{ id: '1', type: 'text', content: '<p>Hallo</p>' }]
+
+  it('zeigt Gruss, rundes Foto und Namen in dieser Reihenfolge', () => {
+    const html = buildMultiBlockNewsletterHtml(SIGNED, blocks, {}, '#')
+    const gruss = html.indexOf('Herzliche Grüsse')
+    const foto = html.indexOf('signoff/kokomo.jpg')
+    const namen = html.indexOf('Sibylle &amp; Michi</p>')
+    expect(gruss).toBeGreaterThan(-1)
+    expect(foto).toBeGreaterThan(gruss)
+    expect(namen).toBeGreaterThan(foto)
+    expect(html).toContain('border-radius: 50%')
+  })
+
+  it('lässt den Gruss ohne Namen weg', () => {
+    const html = buildMultiBlockNewsletterHtml({ ...SIGNED, signoff_names: null }, blocks, {}, '#')
+    expect(html).not.toContain('Herzliche Grüsse')
+  })
+
+  it('nimmt kein Foto ohne https', () => {
+    const html = buildMultiBlockNewsletterHtml({ ...SIGNED, signoff_image_url: 'javascript:alert(1)' }, blocks, {}, '#')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('Sibylle &amp; Michi')
+  })
+})

@@ -28,6 +28,9 @@ async function main() {
     fromEmail: 'noreply@kokomo.house',
     fromName: 'KOKOMO House',
     footerText: null,
+    signoffGreeting: 'Herzliche Grüsse',
+    signoffNames: 'Sibylle & Michi',
+    signoffImageUrl: 'https://newsletter.kokomo.house/signoff/kokomo.jpg',
     socialLinksJson: JSON.stringify({
       Instagram: 'https://www.instagram.com/kokomo.house',
       Facebook: 'https://www.facebook.com/groups/tinyhousecommunityschweiz',

@@ -169,6 +169,13 @@
       "when": 1814020700000,
       "tag": "0023_subscriber_block_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1814020800000,
+      "tag": "0024_site_signoff",
+      "breakpoints": true
     }
   ]
 }
