@@ -229,3 +229,56 @@ export async function getAgentContext(siteId: string) {
     openDrafts: drafts.map(toAgentDraft),
   }
 }
+
+// ─── Posts auffrischen ──────────────────────────────────────────────────
+
+export type ContentRefreshResult =
+  | { ok: true; synced: number; totalPosts: number }
+  | { ok: false; status: number; error: string }
+
+const REFRESH_TIMEOUT_MS = 60_000
+
+/**
+ * Lässt die Website ihre Posts neu in die App schieben, damit der Agent nicht
+ * auf den letzten Post-Deploy-Hook angewiesen ist. Den CRON_SECRET kennt nur
+ * der Server; der Agent sieht ihn nie.
+ */
+export async function refreshContentFromSite(siteUrl: string): Promise<ContentRefreshResult> {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return { ok: false, status: 503, error: 'CRON_SECRET ist nicht konfiguriert.' }
+
+  let url: URL
+  try {
+    url = new URL('/api/sync-newsletter-content', siteUrl)
+  } catch {
+    return { ok: false, status: 503, error: `Ungültige Website-Adresse: ${siteUrl}` }
+  }
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    return { ok: false, status: 503, error: 'Die Website-Adresse muss mit https:// beginnen.' }
+  }
+
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      // Ohne Content-Type blockt Astros CSRF-Schutz den Aufruf mit 403.
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      // Das Secret soll nie an eine andere Adresse weitergereicht werden.
+      redirect: 'error',
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+    })
+  } catch (err: unknown) {
+    const reason = err instanceof Error ? err.name : 'unbekannt'
+    return { ok: false, status: 502, error: `Website nicht erreichbar oder leitet weiter (${reason}).` }
+  }
+
+  const body = (await res.json().catch(() => null)) as { synced?: unknown; total_posts?: unknown } | null
+  if (!res.ok || typeof body?.synced !== 'number') {
+    return { ok: false, status: 502, error: `Website antwortet mit ${res.status}.` }
+  }
+  return {
+    ok: true,
+    synced: body.synced,
+    totalPosts: typeof body.total_posts === 'number' ? body.total_posts : body.synced,
+  }
+}

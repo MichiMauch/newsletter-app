@@ -3,7 +3,7 @@
  * Grenzen: kein Zugriff ohne Token, kein Überschreiben fremder Änderungen,
  * Testmails nur an TEST_EMAIL.
  */
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { sql } from 'drizzle-orm'
 
 process.env.TURSO_DB_URL = ':memory:'
@@ -21,6 +21,7 @@ const contextRoute = await import('@/app/api/v1/agent/context/route')
 const draftsRoute = await import('@/app/api/v1/agent/drafts/route')
 const draftRoute = await import('@/app/api/v1/agent/drafts/[id]/route')
 const testSendRoute = await import('@/app/api/v1/agent/drafts/[id]/test-send/route')
+const refreshRoute = await import('@/app/api/v1/agent/content-refresh/route')
 
 const db = getDb()
 const TOKEN = 'a'.repeat(40)
@@ -80,6 +81,7 @@ describe('Zugriff', () => {
     ['get', (t) => draftRoute.GET(req('GET', undefined, t), ctx('x'))],
     ['update', (t) => draftRoute.PUT(req('PUT', VALID, t), ctx('x'))],
     ['test-send', (t) => testSendRoute.POST(req('POST', {}, t), ctx('x'))],
+    ['content-refresh', (t) => refreshRoute.POST(req('POST', undefined, t))],
   ]
 
   it.each(calls)('%s verlangt den richtigen Token', async (_name, call) => {
@@ -223,5 +225,53 @@ describe('Testmail', () => {
     await updateDraft(draft.id, { blocks: [{ id: '1', type: 'hero', slug: 'post-geplant' }] })
     expect((await testSendRoute.POST(req('POST'), ctx(draft.id))).status).toBe(400)
     expect(sendMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('Posts auffrischen', () => {
+  const fetchMock = vi.fn()
+
+  beforeEach(() => {
+    process.env.CRON_SECRET = 'cron-geheim'
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('stösst den Sync auf der Website mit dem CRON_SECRET an', async () => {
+    fetchMock.mockResolvedValue(Response.json({ ok: true, synced: 12, total_posts: 12 }))
+    const res = await refreshRoute.POST(req('POST'))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ synced: 12, totalPosts: 12 })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('https://www.example.com/api/sync-newsletter-content')
+    expect(init).toMatchObject({
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer cron-geheim' },
+    })
+  })
+
+  it('gibt den CRON_SECRET nie in der Antwort zurück', async () => {
+    fetchMock.mockResolvedValue(new Response('Bearer cron-geheim', { status: 401 }))
+    const res = await refreshRoute.POST(req('POST'))
+    expect(res.status).toBe(502)
+    expect(await res.text()).not.toContain('cron-geheim')
+  })
+
+  it('meldet, wenn die Website nicht erreichbar ist', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    const res = await refreshRoute.POST(req('POST'))
+    expect(res.status).toBe(502)
+  })
+
+  it('ruft ohne CRON_SECRET nichts auf', async () => {
+    delete process.env.CRON_SECRET
+    expect((await refreshRoute.POST(req('POST'))).status).toBe(503)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
