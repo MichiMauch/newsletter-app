@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Build output of the Playwright dev server (distDir in e2e runs).
+    ".next-e2e/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
