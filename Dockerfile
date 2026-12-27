@@ -18,15 +18,17 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # --- Production ---
-# Same layout as the Nixpacks image (full /app, runs as root) so the start
-# script and mounted volumes keep working unchanged.
+# Same layout as the Nixpacks image (full /app), but run as the unprivileged
+# user node (uid 1000). /app belongs to it: Next.js writes its cache there.
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-COPY --from=builder /app ./
+COPY --from=builder --chown=node:node /app ./
+
+USER node
 
 EXPOSE 3000
 CMD ["npm", "run", "start"]
